@@ -46,13 +46,16 @@ COPY --chown=app:app function/ ./function/
 # where the pipeline collects it, so the number on a README is measured
 # rather than claimed.
 ARG RUN_INTEGRATION_TESTS="true"
+# Set once: import-linter resolves the service's packages the same way
+# the tests and the running service do.
+ENV PYTHONPATH=/home/app/function/src
 RUN cd /home/app/function && \
     ruff check src tests && \
     lint-imports --config .importlinter && \
-    PYTHONPATH=/home/app/function/src python -m pytest tests/unit \
+    python -m pytest tests/unit \
         --cov=src --cov-report=xml:/home/app/coverage.xml -q && \
     if [ "${RUN_INTEGRATION_TESTS}" != "false" ]; then \
-        PYTHONPATH=/home/app/function/src python -m pytest tests/integration -q; \
+        python -m pytest tests/integration -q; \
     fi
 
 # -- the image that ships -----------------------------------------------------
