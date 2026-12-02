@@ -1,0 +1,13 @@
+# What the tests need. Installed in the build stage and never shipped.
+#
+# Pinned to the same versions the rest of the estate uses, so a service
+# behaves the same in CI as it does on a laptop.
+pytest==8.3.3
+pytest-cov==6.0.0
+
+# The dependency rule, checked rather than remembered.
+import-linter==2.1
+
+# Formatting and linting, so a review is about the decision and not the
+# whitespace. One tool rather than three.
+ruff==0.8.4

@@ -1,0 +1,21 @@
+# One tool, one configuration, no argument in review about whitespace.
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+# Correctness and clarity, not style for its own sake.
+select = [
+    "E", "F", "W",   # pycodestyle, pyflakes
+    "I",             # import order
+    "B",             # likely bugs
+    "UP",            # outdated idioms
+    "RUF",           # ruff's own checks
+]
+
+[tool.pytest.ini_options]
+# importlib mode: two services each having tests/test_handler.py would
+# otherwise collide on sys.path and one would silently never run.
+addopts = "--import-mode=importlib"
+testpaths = ["tests"]

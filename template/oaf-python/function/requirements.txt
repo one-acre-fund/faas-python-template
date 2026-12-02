@@ -1,0 +1,25 @@
+# What this service adds on top of the platform.
+#
+# The fabric already provides the broker, the cache, the ledger, the
+# Odoo client, feature flags, tracing and the OpenAPI document, and its
+# own dependencies are merged in at build time. Nothing it provides
+# belongs here, and nothing here should duplicate it:
+#
+#     pika  redis  psycopg2-binary  elastic-apm  pydantic  apispec
+#
+# The platform itself. Pinned to a version rather than tracked, so an
+# upgrade is a decision this service records in a commit. Served from
+# the organisation's package index, which `pip config` or PIP_INDEX_URL
+# points at; see the README.
+fabric-py==1.0.0
+
+# What a service usually adds:
+
+# Talking to a system the platform has no client for. The estate's
+# standard; pin it rather than reaching for a different client per
+# service, so one CVE is one upgrade.
+requests==2.32.3
+
+# Retrying a call the platform does not retry for you. The platform
+# retries whole invocations; this is for a single flaky call inside one.
+tenacity==9.0.0

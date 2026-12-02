@@ -1,0 +1,116 @@
+name: CI
+
+# What this proves, and why a template repository needs a build at all.
+#
+# A template is consumed by `faas-cli template pull`, so nothing here is
+# ever deployed. What can break is subtler than a compile error: a
+# handler that lands at the wrong depth still builds, still starts, and
+# serves the platform's placeholder instead of the service. Only
+# scaffolding a function from the template and asking it something
+# catches that, which is what verify.sh does.
+#
+# On the default branch the verified function is also pushed to ECR. It
+# is a reference, not a deployable: a team can run it to see the shape of
+# a service before writing any code, and an image that exists is proof
+# the template built on a machine that was not somebody's laptop.
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  # Required for the OIDC token exchanged for the ECR role. No
+  # long-lived AWS credentials exist in this repository.
+  id-token: write
+  contents: read
+
+env:
+  DOCKER_BUILDKIT: 1
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # Pinned: an unpinned installer turns an upstream release into a
+      # failure in this repository on a morning nobody changed anything.
+      - name: Install faas-cli
+        env:
+          FAAS_CLI_VERSION: '0.18.17'
+        run: |
+          set -euo pipefail
+          curl -sSLf \
+            "https://github.com/openfaas/faas-cli/releases/download/${FAAS_CLI_VERSION}/faas-cli" \
+            -o /usr/local/bin/faas-cli
+          chmod +x /usr/local/bin/faas-cli
+          faas-cli version --short-version
+
+      # Builds a function from every template here, runs it, and asks it
+      # something. Fails on a template that builds but does not serve.
+      - name: Verify the templates
+        id: verify
+        run: bash verify.sh
+        env:
+          KEEP_IMAGE: 'true'
+
+      - name: Configure AWS credentials (OIDC)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.ECR_REGISTRY_ROLE }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Login to Amazon ECR
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+        id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      # Created on demand, with scanning on, so standing up this
+      # repository in a fresh account needs no manual console step.
+      - name: Ensure the ECR repository exists
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+        env:
+          AWS_REGION: ${{ vars.AWS_REGION }}
+          ECR_REPO: oneacrefund/faas-python-template
+        run: |
+          set -euo pipefail
+          if aws ecr describe-repositories --region "$AWS_REGION" \
+               --repository-names "$ECR_REPO" >/dev/null 2>&1; then
+            echo "exists:  $ECR_REPO"
+          else
+            aws ecr create-repository --region "$AWS_REGION" \
+              --repository-name "$ECR_REPO" \
+              --image-scanning-configuration scanOnPush=true >/dev/null
+            echo "created: $ECR_REPO"
+          fi
+
+      # Both tags point at the same image. The sha is what a person
+      # quotes when reporting what they ran; latest is what they pull
+      # when they just want to see the shape of a service.
+      - name: Push the reference function
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+        env:
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
+          ECR_REPO: oneacrefund/faas-python-template
+          LOCAL_IMAGE: ${{ steps.verify.outputs.image }}
+        run: |
+          set -euo pipefail
+          for tag in "${GITHUB_SHA}" latest; do
+            docker tag "$LOCAL_IMAGE" "$REGISTRY/$ECR_REPO:$tag"
+            docker push "$REGISTRY/$ECR_REPO:$tag"
+          done
+
+          {
+            echo "### Reference function pushed"
+            echo
+            echo '```'
+            echo "$REGISTRY/$ECR_REPO:${GITHUB_SHA}"
+            echo "$REGISTRY/$ECR_REPO:latest"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

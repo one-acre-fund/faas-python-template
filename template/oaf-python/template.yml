@@ -1,0 +1,28 @@
+language: oaf-python
+fprocess: python index.py
+welcome_message: |
+  You have created a One Acre Fund Python microservice.
+
+    function/src/        your code: handler, use cases, adapters
+    function/tests/      unit and integration, both run at build
+    manifest.yaml        what deploys: topics, schedule, resources
+    run_local.py         the whole service on your laptop
+
+  Next:
+    python run_local.py
+    pytest function/tests
+
+build_options:
+  - name: dev
+    packages:
+      - gcc
+      - g++
+      - musl-dev
+      - libffi-dev
+      - python3-dev
+configuration:
+  # Tests run inside the build, so a function that fails them is never
+  # pushed. Integration tests can be skipped where their dependencies
+  # are absent; unit tests never can.
+  - name: RUN_INTEGRATION_TESTS
+    default: "true"

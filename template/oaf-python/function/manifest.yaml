@@ -1,0 +1,59 @@
+# What deploys. The stack yml, probes, scaling, timeouts and the queue
+# topology are all generated from this, so this is the file a service
+# edits and the generated one is never touched by hand.
+#
+#   bash scripts/ci-cd/generate-from-manifest.sh integrations/<tenant>/<project>/<name>
+
+name: oaf-service
+owner: your-team
+
+# This service's own contract, not the platform's. It appears in the
+# OpenAPI and AsyncAPI documents a service publishes.
+version: "1.0.0"
+description: >
+  One sentence a stranger could read during an incident and know what
+  this service is for.
+
+exchange: oaf_ex
+countries: [ke]
+
+environment:
+  # Per-country settings belong here, never in code: adding a country
+  # is then a deploy rather than a release.
+  event-prefix: "oaf"
+
+secrets:
+  - api-key
+
+functions:
+  service:
+    entrypoint: src/service/handler.py
+
+    # Every routing key this service publishes.
+    produces:
+      - oaf.{country}.thing.add
+
+    # Every key it consumes, and the queue they arrive on. A key bound
+    # to two queues invokes every subscriber twice, so one queue per key.
+    consumes: []
+
+    # The clock. Entities and sweeps decide for themselves whether a
+    # given tick is theirs.
+    schedule: "*/10 * * * *"
+
+    # A consuming function must answer inside the connector's ceiling.
+    timeout: "30s"
+
+    health:
+      path: /healthz
+      period_seconds: 30
+      timeout_seconds: 10
+      failure_threshold: 5
+
+    resources:
+      memory: 256Mi
+      cpu: 250m
+    scaling:
+      # The concurrency a downstream system sees, not a performance dial.
+      min: 1
+      max: 3

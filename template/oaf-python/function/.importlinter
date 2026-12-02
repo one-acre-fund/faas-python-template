@@ -1,0 +1,40 @@
+# The dependency rule, enforced rather than remembered.
+#
+#     handler    knows about use cases and adapters, wires them together
+#        |
+#     usecases   knows what it needs (a Protocol), never what provides it
+#        |
+#     (shapes)   frozen dataclasses. Know nothing at all.
+#
+# The middle layer is the point. A use case that imports `store` has
+# learned that work lives in Postgres, and from then on it cannot be
+# read or tested without one. That is how a codebase stops being
+# changeable, and it happens one convenient import at a time.
+#
+#     lint-imports --config function/.importlinter
+
+[importlinter]
+root_packages =
+    service
+include_external_packages = True
+
+[importlinter:contract:layers]
+name = handler -> usecases
+type = layers
+layers =
+    service.handler
+    service.usecases
+
+[importlinter:contract:usecases-are-pure]
+name = Use cases never reach the outside world
+type = forbidden
+source_modules =
+    service.usecases
+forbidden_modules =
+    service.store
+    fabric_py
+# A use case receives what it needs as an argument. It may know *what* a
+# store is; it must never know *that it is Postgres*. Nor may it reach
+# the platform package: a use case that imports `fabric_py` has acquired a
+# broker or a database without saying so in its signature, and the next
+# person cannot tell what it needs by reading it.
