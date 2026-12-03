@@ -29,3 +29,8 @@ known-third-party = ["fabric_py"]
 # otherwise collide on sys.path and one would silently never run.
 addopts = "--import-mode=importlib"
 testpaths = ["tests"]
+
+[tool.coverage.run]
+# A vendored package is measured where it is maintained. Counting it here
+# would report a service's coverage as the platform's.
+omit = ["src/fabric_py/*"]
