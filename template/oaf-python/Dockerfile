@@ -78,6 +78,12 @@ RUN --mount=type=secret,id=pip_index,required=false,env=PIP_INDEX_URL \
     pip install --no-cache-dir -r function/requirements.txt && \
     rm -rf function/tests
 
+# Which module index.py imports at start. Declared so a build argument
+# reaches the running container: without it the image falls back to the
+# scaffold's own handler and a service never serves.
+ARG function_module="service.handler"
+ENV function_module="${function_module}"
+
 USER app
 ENV fprocess="python index.py"
 ENV cgi_headers="true"
