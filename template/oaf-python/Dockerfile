@@ -55,7 +55,9 @@ RUN cd /home/app/function && \
     python -m pytest tests/unit \
         --cov=src --cov-report=xml:/home/app/coverage.xml -q && \
     if [ "${RUN_INTEGRATION_TESTS}" != "false" ]; then \
-        python -m pytest tests/integration -q; \
+        # pytest exits 5 when it collects nothing, which is not a failure:
+        # a service may keep every test in tests/unit.
+        python -m pytest tests/integration -q || [ $? -eq 5 ]; \
     fi
 
 # -- the image that ships -----------------------------------------------------

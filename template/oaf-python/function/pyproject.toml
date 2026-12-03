@@ -3,12 +3,6 @@
 [tool.ruff]
 line-length = 100
 target-version = "py312"
-# A build may vendor shared packages in beside the service's own. They
-# are linted where they are maintained, not here.
-extend-exclude = ["src/vendor", "src/fabric_py"]
-# Everything under src/ is this service's own, vendored or not, so import
-# order does not change between a laptop and the build.
-src = ["src"]
 
 [tool.ruff.lint]
 # Correctness and clarity, not style for its own sake.
@@ -19,6 +13,16 @@ select = [
     "UP",            # outdated idioms
     "RUF",           # ruff's own checks
 ]
+
+[tool.ruff.lint.isort]
+# Named rather than inferred: a build copies the platform package into
+# src/, and without this the same file sorts one way on a laptop and
+# another in the image.
+known-third-party = ["fabric_py"]
+
+[tool.ruff.lint.per-file-ignores]
+# A vendored package is linted where it is maintained, not here.
+"src/fabric_py/**" = ["ALL"]
 
 [tool.pytest.ini_options]
 # importlib mode: two services each having tests/test_handler.py would
